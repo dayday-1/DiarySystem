@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>我的日记本</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .btn { padding: 8px 15px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .btn.danger { background: #dc3545; }
+        .btn:hover { opacity: 0.8; }
+        .diary-card { background: white; padding: 15px; margin-bottom: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .diary-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+        .diary-meta { font-size: 12px; color: #888; margin-bottom: 10px; }
+        .diary-content { color: #333; }
+
+        /* 弹窗样式 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 400px; }
+        .modal-content input, .modal-content textarea { width: 100%; margin-bottom: 10px; padding: 8px; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>📚 我的日记本</h2>
+        <div style="display: flex; gap: 10px; align-items: center;">
+
+            <!-- 搜索区域 -->
+            <input type="text" id="searchKeyword" placeholder="搜索标题或内容..." style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 200px;">
+            <button class="btn" style="background: #17a2b8;" onclick="searchDiary()">🔍 搜索</button>
+            <button class="btn" style="background: #6c757d;" onclick="clearSearch()">清空</button>
+
+            <!-- 操作区域（用个小竖线分隔一下） -->
+            <span style="color: #ccc; margin: 0 5px;">|</span>
+
+            <button class="btn" onclick="openAddModal()">➕ 写日记</button>
+            <button class="btn danger" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <div id="diary-list">
+        <!-- 日记列表会渲染在这里 -->
+    </div>
+</div>
+
+<!-- 写日记的弹窗 -->
+<div class="modal" id="diaryModal">
+    <div class="modal-content">
+        <h3 id="modal-title">写日记</h3> <!-- 给标题加个id，方便改字 -->
+        <input type="hidden" id="editId" /> <!-- 用来存修改时的日记ID -->
+        <input type="text" id="newTitle" placeholder="日记标题" />
+        <textarea id="newContent" rows="5" placeholder="今天发生了什么呢..."></textarea>
+        <input type="text" id="newMood" placeholder="心情（选填，如：开心）" />
+        <div style="text-align: right;">
+            <button class="btn" onclick="closeModal()" style="background: #6c757d;">取消</button>
+            <button class="btn" onclick="saveDiary()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 每次请求前，从本地缓存读取最新的 Token
+    function getToken() {
+        return localStorage.getItem('token');
+    }
+
+    // 获取日记列表（支持搜索）
+    async function loadDiaries(keyword = '') {
+        const token = getToken();
+        if (!token) {
+            alert('登录已过期，请重新登录');
+            window.location.href = '/api/login.html';
+            return;
+        }
+
+        // 👈 如果有搜索词，就拼接到 URL 上
+        let url = 'http://127.0.0.1:1234/api/diary/list?pageNum=1&pageSize=20';
+        if (keyword) {
+            url += '&keyword=' + encodeURIComponent(keyword);
+        }
+
+        try {
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                }
+            });
+            const res = await response.json();
+
+            const listContainer = document.getElementById('diary-list');
+            listContainer.innerHTML = '';
+
+            if (res.code === 200 && res.data && res.data.records) {
+                if (res.data.records.length === 0) {
+                    listContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">没有找到相关日记~</div>';
+                    return;
+                }
+
+                res.data.records.forEach(diary => {
+                    const card = document.createElement('div');
+                    card.className = 'diary-card';
+                    // ... 里面的排版代码保持你现在的样子，包含编辑和删除按钮
+                    card.innerHTML = `
+                        <div class="diary-title">${diary.title}</div>
+                        <div class="diary-meta">时间：${diary.createTime} | 心情：${diary.mood || '无'}</div>
+                        <div class="diary-content">${diary.content}</div>
+                        <div style="margin-top: 10px;">
+                            <button class="btn" style="background: #007bff; margin-right: 10px;" onclick="editDiary(${diary.id}, '${diary.title}', '${diary.content}', '${diary.mood || ''}')">编辑</button>
+                            <button class="btn danger" onclick="deleteDiary(${diary.id})">删除</button>
+                        </div>
+                    `;
+                    listContainer.appendChild(card);
+                });
+            } else {
+                console.error("获取列表失败：", res);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    // 点击搜索按钮触发的事件
+    function searchDiary() {
+        const keyword = document.getElementById('searchKeyword').value.trim();
+        loadDiaries(keyword); // 把关键词传给列表
+    }
+
+    // 删除日记
+    async function deleteDiary(id) {
+        if (!confirm('确定要删除这篇日记吗？')) return;
+        const token = getToken();
+
+        try {
+            const response = await fetch(`http://127.0.0.1:1234/api/diary/delete/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                }
+            });
+            const res = await response.json();
+            if (res.code === 200) {
+                alert('删除成功');
+                loadDiaries(); // 刷新列表
+            } else {
+                alert('删除失败：' + (res.msg || res.message));
+            }
+        } catch (error) {
+            console.error(error);
+            alert('请求报错');
+        }
+    }
+
+    // 弹窗控制
+    function openModal() { document.getElementById('diaryModal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('diaryModal').style.display = 'none'; }
+
+    // 退出登录
+    function logout() {
+        localStorage.removeItem('token');
+        window.location.href = '/api/login.html';
+    }
+
+    // 页面加载时获取列表
+    window.onload = loadDiaries;
+
+    // 1. 点击编辑按钮时，把数据填入弹窗
+    function editDiary(id, title, content, mood) {
+        // 把 id 和内容填到弹窗里
+        document.getElementById('editId').value = id;
+        document.getElementById('newTitle').value = title;
+        document.getElementById('newContent').value = content;
+        document.getElementById('newMood').value = mood;
+
+        // 改一下弹窗的标题
+        document.getElementById('modal-title').innerText = "编辑日记";
+        // 打开弹窗
+        document.getElementById('diaryModal').style.display = 'flex';
+    }
+
+    // 2. 修改原有的保存逻辑（兼容新增和修改）
+    // 把你之前的 addDiary 函数替换成这个 saveDiary 函数
+    async function saveDiary() {
+        const id = document.getElementById('editId').value;
+        const title = document.getElementById('newTitle').value;
+        const content = document.getElementById('newContent').value;
+        const mood = document.getElementById('newMood').value;
+
+        if (!title || !content) {
+            alert('标题和内容不能为空！');
+            return;
+        }
+
+        const token = localStorage.getItem('token');
+
+        // 如果有 id，说明是修改，用 PUT 请求；没有 id，说明是新增，用 POST 请求
+        const url = id ? 'http://127.0.0.1:1234/api/diary/update' : 'http://127.0.0.1:1234/api/diary/add';
+        const method = id ? 'PUT' : 'POST';
+
+        // 修改时，必须把 id 也传给后端
+        const bodyData = id ? { id, title, content, mood } : { title, content, mood };
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify(bodyData)
+            });
+
+            const res = await response.json();
+            console.log("保存返回：", res);
+
+            if (res.code === 200) {
+                alert(id ? '修改成功' : '保存成功');
+                closeModal();
+                loadDiaries(); // 刷新列表
+            } else {
+                alert('操作失败：' + (res.msg || res.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error(error);
+            alert('请求报错');
+        }
+    }
+
+    // 点击“写日记”按钮时，清空弹窗，准备新增
+    function openAddModal() {
+        document.getElementById('editId').value = ''; // 清空隐藏ID
+        document.getElementById('newTitle').value = '';
+        document.getElementById('newContent').value = '';
+        document.getElementById('newMood').value = '';
+
+        // 改回标题
+        document.getElementById('modal-title').innerText = "写日记";
+        document.getElementById('diaryModal').style.display = 'flex';
+    }
+
+    // 点击取消时，不仅关闭弹窗，也要清空表单
+    function closeModal() {
+        document.getElementById('diaryModal').style.display = 'none';
+        // 顺便清空表单
+        document.getElementById('editId').value = '';
+        document.getElementById('newTitle').value = '';
+        document.getElementById('newContent').value = '';
+        document.getElementById('newMood').value = '';
+    }
+
+    // 监听搜索框的回车事件
+    document.getElementById('searchKeyword').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            searchDiary();
+        }
+    });
+
+    // 清空搜索框的函数
+    function clearSearch() {
+        document.getElementById('searchKeyword').value = ''; // 清空输入框的文字
+        loadDiaries(); // 重新加载所有日记
+    }
+</script>
+
+</body>
+</html>

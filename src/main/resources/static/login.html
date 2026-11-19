@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>日记系统</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .box { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 300px; }
+        .box h2 { text-align: center; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group input { width: 90%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        .btn { width: 100%; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-bottom: 10px; }
+        .btn:hover { background: #0056b3; }
+        .link { text-align: center; font-size: 14px; color: #007bff; cursor: pointer; }
+        .link:hover { text-decoration: underline; }
+        /* 隐藏注册表单 */
+        #register-box { display: none; }
+    </style>
+</head>
+<body>
+
+<!-- 登录表单 -->
+<div class="box" id="login-box">
+    <h2>📖 日记系统登录</h2>
+    <div class="form-group">
+        <input type="text" id="login-username" placeholder="请输入用户名" />
+    </div>
+    <div class="form-group">
+        <input type="password" id="login-password" placeholder="请输入密码" />
+    </div>
+    <button class="btn" onclick="login()">登 录</button>
+    <div class="link" onclick="toggleBox()">没有账号？去注册</div>
+</div>
+
+<!-- 注册表单 -->
+<div class="box" id="register-box">
+    <h2>📖 用户注册</h2>
+    <div class="form-group">
+        <input type="text" id="reg-username" placeholder="用户名 (必填)" />
+    </div>
+    <div class="form-group">
+        <input type="password" id="reg-password" placeholder="密码 (必填)" />
+    </div>
+    <div class="form-group">
+        <input type="text" id="reg-nickname" placeholder="昵称 (选填)" />
+    </div>
+    <button class="btn" onclick="register()">注 册</button>
+    <div class="link" onclick="toggleBox()">已有账号？去登录</div>
+</div>
+
+<script>
+    // 切换登录/注册表单
+    function toggleBox() {
+        const loginBox = document.getElementById('login-box');
+        const regBox = document.getElementById('register-box');
+        if (loginBox.style.display === 'none') {
+            loginBox.style.display = 'block';
+            regBox.style.display = 'none';
+        } else {
+            loginBox.style.display = 'none';
+            regBox.style.display = 'block';
+        }
+    }
+
+    // 登录逻辑
+    async function login() {
+        const username = document.getElementById('login-username').value;
+        const password = document.getElementById('login-password').value;
+
+        if (!username || !password) {
+            alert('请输入用户名和密码'); return;
+        }
+
+        try {
+            const response = await fetch('http://127.0.0.1:1234/api/user/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            // 如果后端没返回 200 状态码，捕获出来
+            if (!response.ok) {
+                throw new Error(`HTTP 状态码: ${response.status}`);
+            }
+
+            const res = await response.json();
+            console.log("后端返回的数据：", res); // 在 F12 控制台打印出来
+
+            if (res.code === 200) {
+                // 兼容不同的返回格式
+                const token = res.data ? (res.data.token || res.data) : res.token;
+                if (!token) {
+                    alert('登录成功，但后端没有返回 token！请检查后端返回结构。');
+                    return;
+                }
+                localStorage.setItem('token', token);
+                alert('登录成功！即将跳转...');
+                window.location.href = '/api/index.html';
+            } else {
+                alert('登录失败：' + (res.msg || res.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error("请求出错：", error);
+            alert('请求发生错误，请看 F12 控制台！\n' + error.message);
+        }
+    }
+
+    // 注册逻辑
+    async function register() {
+        const username = document.getElementById('reg-username').value;
+        const password = document.getElementById('reg-password').value;
+        const nickname = document.getElementById('reg-nickname').value;
+
+        if (!username || !password) {
+            alert('用户名和密码不能为空！'); return;
+        }
+
+        try {
+            const response = await fetch('http://127.0.0.1:1234/api/user/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password, nickname })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP 状态码: ${response.status}`);
+            }
+
+            // 先读取纯文本，再尝试解析 JSON
+            const text = await response.text();
+            let res;
+            try {
+                res = JSON.parse(text); // 尝试解析为 JSON
+            } catch (e) {
+                // 如果解析失败，说明后端直接返回了纯文本
+                res = { code: 200, msg: text };
+            }
+
+            console.log("注册返回：", res);
+
+            // 兼容纯文本和 JSON 格式
+            if (res.code === 200 || text.includes("成功")) {
+                alert('注册成功！请登录');
+                toggleBox(); // 自动切回登录页面
+            } else {
+                alert('注册失败：' + (res.msg || res.message || '未知错误'));
+            }
+        } catch (error) {
+            console.error("注册出错：", error);
+            alert('注册发生错误：' + error.message);
+        }
+    }
+
+</script>
+
+</body>
+</html>
