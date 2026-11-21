@@ -62,45 +62,52 @@
 </div>
 
 <script>
-    // 每次请求前，从本地缓存读取最新的 Token
-    function getToken() {
-        return localStorage.getItem('token');
-    }
+    // ================= 1. 封装全局 Fetch 请求 =================
+    const API_BASE = 'http://127.0.0.1:1234/api';
+
+    async function request(url, options = {}) {
+        const token = localStorage.getItem('token');
+
+        // 自动带上 token 和 JSON 格式
+        const headers = {
+            'Content-Type': 'application/json',
+            ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+            ...options.headers
+        };
+
+        try {
+            const response = await fetch(API_BASE + url, { ...options, headers });
+            const text = await response.text();
+
+            // 兼容纯文本返回和 JSON 返回
+            let res;
+            try {
+                res = JSON.parse(text);
+            } catch (e) {
+                res = { code: response.ok ? 200 : 500, msg: text };
+            }
+            return res;
+        } catch (error) {
+            console.error("请求失败:", error);
+            return { code: 500, msg: "网络请求异常" };
+        }
+        }
 
     // 获取日记列表（支持搜索）
     async function loadDiaries(keyword = '') {
-        const token = getToken();
-        if (!token) {
-            alert('登录已过期，请重新登录');
-            window.location.href = '/api/login.html';
-            return;
-        }
+        const url = keyword ? `/diary/list?keyword=${encodeURIComponent(keyword)}` : '/diary/list';
+        const res = await request(url, { method: 'GET' });
 
-        // 👈 如果有搜索词，就拼接到 URL 上
-        let url = 'http://127.0.0.1:1234/api/diary/list?pageNum=1&pageSize=20';
-        if (keyword) {
-            url += '&keyword=' + encodeURIComponent(keyword);
-        }
+        const listContainer = document.getElementById('diary-list');
+        listContainer.innerHTML = '';
 
-        try {
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    'Authorization': 'Bearer ' + token
-                }
-            });
-            const res = await response.json();
+        if (res.code === 200 && res.data && res.data.records) {
+            if (res.data.records.length === 0) {
+                listContainer.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">没有找到相关日记~</div>';
+                return;
+            }
 
-            const listContainer = document.getElementById('diary-list');
-            listContainer.innerHTML = '';
-
-            if (res.code === 200 && res.data && res.data.records) {
-                if (res.data.records.length === 0) {
-                    listContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">没有找到相关日记~</div>';
-                    return;
-                }
-
-                res.data.records.forEach(diary => {
+            res.data.records.forEach(diary => {
                     const card = document.createElement('div');
                     card.className = 'diary-card';
                     // ... 里面的排版代码保持你现在的样子，包含编辑和删除按钮
@@ -118,9 +125,7 @@
             } else {
                 console.error("获取列表失败：", res);
             }
-        } catch (error) {
-            console.error(error);
-        }
+
     }
 
     // 点击搜索按钮触发的事件
@@ -129,28 +134,42 @@
         loadDiaries(keyword); // 把关键词传给列表
     }
 
+    //新增、修改
+    async function saveDiary() {
+        const id = document.getElementById('editId').value;
+        const title = document.getElementById('newTitle').value;
+        const content = document.getElementById('newContent').value;
+        const mood = document.getElementById('newMood').value;
+
+        if (!title || !content) return alert('标题和内容不能为空！');
+
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? '/diary/update' : '/diary/add';
+        const bodyData = id ? { id, title, content, mood } : { title, content, mood };
+
+        const res = await request(url, {
+            method: method,
+            body: JSON.stringify(bodyData)
+        });
+
+        if (res.code === 200) {
+            alert(id ? '修改成功' : '保存成功');
+            closeModal();
+            loadDiaries();
+        } else {
+            alert('操作失败：' + (res.msg || res.message));
+        }
+    }
     // 删除日记
     async function deleteDiary(id) {
         if (!confirm('确定要删除这篇日记吗？')) return;
-        const token = getToken();
 
-        try {
-            const response = await fetch(`http://127.0.0.1:1234/api/diary/delete/${id}`, {
-                method: 'DELETE',
-                headers: {
-                    'Authorization': 'Bearer ' + token
-                }
-            });
-            const res = await response.json();
-            if (res.code === 200) {
-                alert('删除成功');
-                loadDiaries(); // 刷新列表
-            } else {
-                alert('删除失败：' + (res.msg || res.message));
-            }
-        } catch (error) {
-            console.error(error);
-            alert('请求报错');
+        const res = await request(`/diary/delete/${id}`, { method: 'DELETE' });
+        if (res.code === 200) {
+            alert('删除成功');
+            loadDiaries();
+        } else {
+            alert(res.msg);
         }
     }
 
