@@ -91,7 +91,7 @@
             console.error("请求失败:", error);
             return { code: 500, msg: "网络请求异常" };
         }
-        }
+    }
 
     // 获取日记列表（支持搜索）
     async function loadDiaries(keyword = '') {
@@ -160,6 +160,7 @@
             alert('操作失败：' + (res.msg || res.message));
         }
     }
+
     // 删除日记
     async function deleteDiary(id) {
         if (!confirm('确定要删除这篇日记吗？')) return;

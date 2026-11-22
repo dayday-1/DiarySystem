@@ -20,12 +20,6 @@ public class UserController {
     @Autowired
     private UserService userService;
 
-    // 测试接口：查询数据库里所有用户
-    @GetMapping("/list") //处理 HTTP 的 GET 请求。
-    public List<User> listUsers() {
-        return userService.list();
-    }
-
     // 1. 用户注册接口
     @PostMapping("/register")
     public Result<?> register(@RequestBody User user) { //Spring MVC 会自动将前端发送的 JSON 格式的请求体，反序列化为一个 User 对象。
@@ -53,32 +47,24 @@ public class UserController {
 
     // 2. 用户登录接口
     @PostMapping("/login")
-    public Map<String, Object> login(@RequestBody User loginUser) {
-        Map<String, Object> result = new HashMap<>();
-
+    public Result<?> login(@RequestBody User loginUser) {
         // 根据用户名查询用户
         User user = userService.getOne(new LambdaQueryWrapper<User>()
                 .eq(User::getUsername, loginUser.getUsername()));
 
+        // 校验用户是否存在
         if (user == null) {
-            result.put("msg", "用户不存在");
-            result.put("code", 400);
-            return result;
+            return Result.error("用户不存在");
         }
 
         // 校验密码
         if (!SecurityUtils.matches(loginUser.getPassword(), user.getPassword())) {
-            result.put("msg", "密码错误");
-            result.put("code", 400);
-            return result;
+            return Result.error("密码错误");
         }
 
         // 密码正确，生成 JWT Token
         String token = JwtUtils.generateToken(user.getId(), user.getUsername());
 
-        result.put("code", 200); // 业务状态码，200 表示请求成功
-        result.put("msg", "登录成功");
-        result.put("token", token); // 把这个 token 返回给前端，以后前端每次请求都要带上它
-        return result;
+        return Result.success(token);
     }
 }
