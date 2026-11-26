@@ -3,10 +3,10 @@ package com.example.diarysystem.utils;
 import lombok.Data;
 
 @Data
-public class Result<T> {
-    private Integer code; // 200成功，500失败
-    private String message;
-    private T data;
+public class Result<T> { //全局统一响应结果封装类
+    private Integer code; // 状态码：200表示成功，500表示失败
+    private String message;  // 提示信息
+    private T data;  // 泛型数据 (泛型:可以存放任意类型的数据)
 
     // 1. 成功并携带数据
     public static <T> Result<T> success(T data) {

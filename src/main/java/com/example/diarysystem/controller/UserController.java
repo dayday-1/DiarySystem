@@ -9,10 +9,6 @@ import com.example.diarysystem.utils.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 @RestController //使类中所有方法的返回值都能自动序列化为 JSON 或 XML 等格式，并直接写入 HTTP 响应体
 @RequestMapping("/user") // 映射路径为 /user
 public class UserController {

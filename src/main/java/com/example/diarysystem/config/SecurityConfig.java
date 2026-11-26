@@ -6,8 +6,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
-@Configuration
-@EnableWebSecurity
+@Configuration //配置类
+@EnableWebSecurity //Web安全功能
 public class SecurityConfig { //基础安全配置。暂时关闭 Spring Security 的默认保护机制
 
     @Bean
@@ -18,7 +18,7 @@ public class SecurityConfig { //基础安全配置。暂时关闭 Spring Securit
                 // 关闭默认的表单登录
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
-                // 暂时放行所有请求（后续我们要自己写 JWT 拦截器）
+                // 暂时放行所有请求
                 .authorizeHttpRequests(auth -> auth
                         .anyRequest().permitAll()
                 );

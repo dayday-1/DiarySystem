@@ -30,6 +30,13 @@
 
             <!-- 搜索区域 -->
             <input type="text" id="searchKeyword" placeholder="搜索标题或内容..." style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 200px;">
+            <!-- 心情选择框-->
+            <select id="searchMood" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                <option value="">所有心情</option>
+                <option value="开心">开心</option>
+                <option value="难过">难过</option>
+                <option value="平静">平静</option>
+            </select>
             <button class="btn" style="background: #17a2b8;" onclick="searchDiary()">🔍 搜索</button>
             <button class="btn" style="background: #6c757d;" onclick="clearSearch()">清空</button>
 
@@ -95,22 +102,39 @@
 
     // 获取日记列表（支持搜索）
     async function loadDiaries(keyword = '') {
-        const url = keyword ? `/diary/list?keyword=${encodeURIComponent(keyword)}` : '/diary/list';
-        const res = await request(url, { method: 'GET' });
-
+        // 1. 显示加载中提示（让用户知道在请求数据）
         const listContainer = document.getElementById('diary-list');
-        listContainer.innerHTML = '';
+        listContainer.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">⏳ 正在加载日记...</div>';
 
-        if (res.code === 200 && res.data && res.data.records) {
-            if (res.data.records.length === 0) {
-                listContainer.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">没有找到相关日记~</div>';
-                return;
-            }
+        // 获取下拉框选中的心情
+        const mood = document.getElementById('searchMood').value;
 
-            res.data.records.forEach(diary => {
+        // 2. 明确带上分页参数，防止后端因为缺少参数报错
+        let url = '/diary/list?pageNum=1&pageSize=20';
+        if (keyword) {
+            url += `&keyword=${encodeURIComponent(keyword)}`;
+        }
+        if (mood) {
+            url += `&mood=${encodeURIComponent(mood)}`; // 👈 拼上心情参数
+        }
+
+        try {
+            // 3. 发送请求
+            const res = await request(url, { method: 'GET' });
+
+            // 4. 清空加载提示
+            listContainer.innerHTML = '';
+
+            // 5. 处理结果
+            if (res.code === 200 && res.data && res.data.records) {
+                if (res.data.records.length === 0) {
+                    listContainer.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">📭 暂无日记，快去写一篇吧~</div>';
+                    return;
+                }
+
+                res.data.records.forEach(diary => {
                     const card = document.createElement('div');
                     card.className = 'diary-card';
-                    // ... 里面的排版代码保持你现在的样子，包含编辑和删除按钮
                     card.innerHTML = `
                         <div class="diary-title">${diary.title}</div>
                         <div class="diary-meta">时间：${diary.createTime} | 心情：${diary.mood || '无'}</div>
@@ -123,10 +147,21 @@
                     listContainer.appendChild(card);
                 });
             } else {
+                listContainer.innerHTML = `<div style="text-align:center;color:red;padding:20px;">加载失败：${res.message || '未知错误'}</div>`;
                 console.error("获取列表失败：", res);
             }
-
+        } catch (error) {
+            console.error("请求出错:", error);
+            listContainer.innerHTML = '<div style="text-align:center;color:red;padding:20px;">网络异常，加载失败</div>';
+        }
     }
+
+    // 页面加载完成后，等待 100 毫秒再请求（确保 Token 已经准备好）
+    document.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            loadDiaries();
+        }, 100);
+    });
 
     // 点击搜索按钮触发的事件
     function searchDiary() {
@@ -281,8 +316,16 @@
     // 清空搜索框的函数
     function clearSearch() {
         document.getElementById('searchKeyword').value = ''; // 清空输入框的文字
+        document.getElementById('searchMood').value = ''; // 重置下拉框
         loadDiaries(); // 重新加载所有日记
     }
+
+    // 监听下拉框的变化，选中后自动搜一次
+    document.getElementById('searchMood').addEventListener('change', function() {
+        // 获取输入框的值和下拉框的值，一起传给后端
+        const keyword = document.getElementById('searchKeyword').value.trim();
+        loadDiaries(keyword);
+    });
 </script>
 
 </body>
