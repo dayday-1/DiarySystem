@@ -7,6 +7,7 @@ import com.example.diarysystem.service.DiaryService;
 import com.example.diarysystem.utils.Result;
 import com.example.diarysystem.utils.UserContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
 @RestController //控制器
@@ -15,6 +16,8 @@ public class DiaryController {
 
     @Autowired
     private DiaryService diaryService;
+    private StringRedisTemplate redisTemplate; // 👈 注入 Redis 工具类
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     // 1. 增：新增日记
     @PostMapping("/add") //POST请求
@@ -30,18 +33,25 @@ public class DiaryController {
     }
 
     // 2. 删：逻辑删除日记
-    @DeleteMapping("/delete/{id}") //监听 HTTP DELETE 请求
+    @DeleteMapping("/delete/{id}")
     public Result<?> deleteDiary(@PathVariable Long id) {
-        Long currentUserId = UserContext.getUserId(); // 获取当前登录用户的 ID
+        Long currentUserId = UserContext.getUserId();
 
-        // 越权校验
+        // 1. 越权校验
         Diary existDiary = diaryService.getById(id);
-        if (existDiary == null || !existDiary.getUserId().equals(currentUserId)) { //判断这条日记的作者是不是当前登录的用户。
+        if (existDiary == null || !existDiary.getUserId().equals(currentUserId)) {
             return Result.error("日记不存在或无权删除");
         }
 
-        // 因为有 @TableLogic，这里是软删除
+        // 2. 删除数据库记录（逻辑删除）
         boolean success = diaryService.removeById(id);
+
+        // 3. 🚨 关键：如果删除成功，把 Redis 里的缓存也删掉！
+        if (success) {
+            redisTemplate.delete("diary:" + id);
+        }
+
+        // 4. 最后再返回结果
         return success ? Result.success("删除成功") : Result.error("删除失败");
     }
 
@@ -57,19 +67,59 @@ public class DiaryController {
         }
 
         diary.setUserId(currentUserId); // 防止篡改作者
+        // 1. 数据库更新成功
         boolean success = diaryService.updateById(diary);
+
+        // 2. 删缓存
+        if (success) {
+            redisTemplate.delete("diary:" + diary.getId());
+        }
+
+        // 3. 返回结果
         return success ? Result.success("修改成功") : Result.error("修改失败");
     }
 
     // 4.1 查：根据ID查单条
+    // 在类的最上面，注入 ObjectMapper
     @GetMapping("/{id}")
     public Result<Diary> getDiary(@PathVariable Long id) {
-        Long currentUserId = UserContext.getUserId(); //从线程上下文（ThreadLocal）中获取当前登录用户的 ID。
-        Diary diary = diaryService.getById(id);
+        Long currentUserId = UserContext.getUserId();
+        String redisKey = "diary:" + id;
 
+        // 1. 先去 Redis 里找
+        String cachedJson = redisTemplate.opsForValue().get(redisKey);
+        if (cachedJson != null) {
+            System.out.println("====== 走缓存了！ ======");
+            try {
+                // 把 JSON 转回对象 (使用 Jackson)
+                Diary diary = objectMapper.readValue(cachedJson, Diary.class);
+
+                // 顺便校验一下是不是自己的
+                if (diary.getUserId().equals(currentUserId)) {
+                    return Result.success(diary);
+                }
+                return Result.error("无权查看");
+            } catch (Exception e) {
+                // 如果反序列化失败，为了防止阻塞，直接删掉这个坏缓存
+                redisTemplate.delete(redisKey);
+            }
+        }
+
+        // 2. 缓存里没有，去数据库查
+        Diary diary = diaryService.getById(id);
         if (diary == null || !diary.getUserId().equals(currentUserId)) {
             return Result.error("日记不存在或无权查看");
         }
+
+        // 3. 把查出来的结果存进 Redis
+        System.out.println("====== 查数据库，并存入缓存 ======");
+        try {
+            String jsonStr = objectMapper.writeValueAsString(diary);
+            redisTemplate.opsForValue().set(redisKey, jsonStr, 10, java.util.concurrent.TimeUnit.MINUTES);
+        } catch (Exception e) {
+            System.out.println("存入缓存失败");
+        }
+
         return Result.success(diary);
     }
 
