@@ -5,6 +5,7 @@
     <title>我的日记本 - Vue版</title>
     <link rel="stylesheet" href="/api/css/style.css">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
 </head>
 <body>
 
@@ -28,6 +29,8 @@
             <button class="btn danger" @click="logout">退出登录</button>
         </div>
     </div>
+    <!-- 放在搜索栏下面，或者列表的右侧 -->
+    <div id="moodChart" style="width: 100%; height: 300px; margin-top: 20px;"></div>
 
     <!-- 列表展示 -->
     <div v-if="diaries.length === 0" style="text-align:center; color:#999; padding:30px;">
@@ -39,7 +42,7 @@
             <div class="diary-meta">时间：{{ diary.createTime }} | 心情：{{ diary.mood || '无' }}</div>
             <div class="diary-content">{{ diary.content }}</div>
             <div class="card-actions">
-                <button class="btn primary" @click="openEditModal(diary)">编辑</button>
+                <button class="btn primary" @click="openEditModal(diary.id)">编辑</button>
                 <button class="btn danger" @click="deleteDiary(diary.id)">删除</button>
             </div>
         </div>
@@ -69,5 +72,6 @@
 <div id="toast" class="toast">提示信息</div>
 <!-- 引入我们拆分的 JS -->
 <script src="/api/js/app.js"></script>
+
 </body>
 </html>

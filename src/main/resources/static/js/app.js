@@ -2,6 +2,29 @@ const { createApp, ref, reactive, onMounted } = Vue;
 
 createApp({
     setup() {
+
+        // 页面加载时，先检查有没有 Token
+        const checkLoginStatus = () => {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                // 如果没有 Token，直接踢回登录页
+                window.location.href = '/api/login.html';
+                return false;
+            }
+            return true;
+        };
+
+        // 在 onMounted 里调用它
+        onMounted(() => {
+            if (checkLoginStatus()) {
+                loadDiaries(); // 只有登录了才加载列表
+
+                setTimeout(() => {
+                    initChart();
+                }, 100);
+            }
+        });
+
         // ===== 状态数据 =====
         const diaries = ref([]);
         const isModalOpen = ref(false);
@@ -25,6 +48,14 @@ createApp({
                 if (data.code === 200) {
                     diaries.value = data.data.records;
                 }
+                if (res.status === 401) { // 或者 data.code === 401
+                    localStorage.removeItem('token');
+                    showToast('登录已过期，请重新登录', 2000);
+                    setTimeout(() => {
+                        window.location.href = '/api/login.html';
+                    }, 1000);
+                    return;
+                }
             } catch (error) {
                 console.error("加载失败", error);
             }
@@ -41,14 +72,21 @@ createApp({
         };
 
         // 3. 打开编辑弹窗
-        const openEditModal = (diary) => {
-            isEdit.value = true;
-            formData.id = diary.id;
-            formData.title = diary.title;
-            formData.content = diary.content;
-            formData.mood = diary.mood || '';
-            isModalOpen.value = true;
-        };
+        const openEditModal = async (id) => { // 👈 注意传 id
+            const res = await fetch(`/api/diary/${id}`, { // 👈 请求后端
+                method: 'GET',
+                headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+            });
+            const data = await res.json();
+
+            if (data.code === 200) {
+                formData.id = data.data.id;
+                formData.title = data.data.title;
+                formData.content = data.data.content;
+                formData.mood = data.data.mood;
+                isModalOpen.value = true; // 拿到数据后再打开弹窗
+            }
+        }
 
         // 4. 保存（新增/编辑）
         const saveDiary = async () => {
@@ -122,6 +160,70 @@ createApp({
                 toast.classList.remove('show');
             }, duration);
         }
+
+        // 初始化心情统计图表
+        const initChart = async () => {
+            // 请求后端数据
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/diary/statistics/mood', {
+                method: 'GET',
+                headers: { 'Authorization': 'Bearer ' + token }
+            });
+            const res = await response.json();
+
+            console.log("后端返回的图表数据：", res);
+
+            if (res.code !== 200 || !res.data) {
+                console.error("获取统计数据失败或无数据");
+                return;
+            }
+
+
+            // 初始化 ECharts 实例
+            const chartDom = document.getElementById('moodChart');
+            const myChart = echarts.init(chartDom);
+
+            // 把后端返回的 [{mood: '开心', count: 5}, ...] 转换成 ECharts 需要的格式
+            const data = res.data.map(item => {
+                return {
+                    name: item.mood || '未分类',
+                    value: item.count
+                };
+            });
+
+            // 配置项
+            const option = {
+                title: {
+                    text: '我的心情日记统计',
+                    left: 'center'
+                },
+                tooltip: {
+                    trigger: 'item'
+                },
+                legend: {
+                    orient: 'vertical',
+                    left: 'left'
+                },
+                series: [
+                    {
+                        name: '心情分布',
+                        type: 'pie',
+                        radius: '50%', // 饼图大小
+                        data: data,
+                        emphasis: {
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowOffsetX: 0,
+                                shadowColor: 'rgba(0, 0, 0, 0.5)'
+                            }
+                        }
+                    }
+                ]
+            };
+
+            // 渲染图表
+            myChart.setOption(option);
+        };
 
         // 返回给 HTML 使用
         return {

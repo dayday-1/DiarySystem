@@ -1,0 +1,23 @@
+server:
+    port: 1234
+    servlet:
+        context-path: /api
+
+spring:
+    application:
+        name: diarysystem
+    datasource:
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        url: jdbc:mysql://127.0.0.1:3306/diary_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+        username: root
+        # 🚨 生产环境：使用占位符，启动时从系统环境变量读取密码，如果没有则用默认值
+        password: ${DB_PASSWORD:123456}
+    data:            # 👈 核心修改：必须加这个层级
+        redis:
+            host: 127.0.0.1
+            port: 6379
+
+# 生产环境：关闭 SQL 日志打印，防止日志过大和泄露敏感数据
+mybatis-plus:
+    configuration:
+        log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl

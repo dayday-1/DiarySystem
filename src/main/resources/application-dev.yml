@@ -1,0 +1,25 @@
+server:
+    port: 1234
+    servlet:
+        context-path: /api
+#  netstat -ano | findstr :1234
+#  taskkill /F /PID
+
+spring:
+    application:
+        name: diarysystem
+    datasource:
+        driver-class-name: com.mysql.cj.jdbc.Driver
+        url: jdbc:mysql://127.0.0.1:3306/diary_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+        username: root
+        password: 123456
+    data:            # 👈 注意：Spring Boot 3 中 Redis 在 spring.data 下面
+        redis:
+            host: 127.0.0.1
+            port: 6379
+
+# 开发环境：打印 SQL 日志
+mybatis-plus:
+    configuration:
+        log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+

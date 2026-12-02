@@ -6,9 +6,14 @@ import com.example.diarysystem.entity.Diary;
 import com.example.diarysystem.service.DiaryService;
 import com.example.diarysystem.utils.Result;
 import com.example.diarysystem.utils.UserContext;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @RestController //控制器
 @RequestMapping("/diary") //定义基础路径
@@ -16,16 +21,40 @@ public class DiaryController {
 
     @Autowired
     private DiaryService diaryService;
+
+    @Autowired
     private StringRedisTemplate redisTemplate; // 👈 注入 Redis 工具类
+
+    @Autowired
     private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     // 1. 增：新增日记
+    @Valid
     @PostMapping("/add") //POST请求
     public Result<?> addDiary(@RequestBody Diary diary) { //解析前端JSON到实体类对象
         Long currentUserId = UserContext.getUserId(); //获取用户ID
         if (currentUserId == null) {
             return Result.error("未登录，请先登录");
         }
+
+        // ================= 🚨 Redis 限流核心逻辑 =================
+        // 1. 拼装 Redis 的 Key，按用户隔离（比如：limit:add_diary:2）
+        String limitKey = "limit:add_diary:" + currentUserId;
+
+        // 2. 使用 INCR 命令，每次请求进来就自增 1。如果 Key 不存在，会自动创建并初始化为 1。
+        Long count = redisTemplate.opsForValue().increment(limitKey);
+
+        // 3. 如果是当天的第一次请求（即 count == 1），给这个 Key 设置 60 秒的过期时间
+        if (count != null && count == 1) {
+            redisTemplate.expire(limitKey, 60, TimeUnit.SECONDS);
+        }
+
+        // 4. 如果自增后的次数大于 5，说明 1 分钟内点了超过 5 次，直接拦截！
+        if (count != null && count > 5) {
+            return Result.error("手速太快啦！1分钟内只能写5篇日记哦~");
+        }
+
+        diary.setId(null);
 
         diary.setUserId(currentUserId); // 自动绑定作者ID
         boolean success = diaryService.save(diary); //数据持久化到数据库
@@ -56,6 +85,7 @@ public class DiaryController {
     }
 
     // 3. 改：修改日记
+    @Valid
     @PutMapping("/update")
     public Result<?> updateDiary(@RequestBody Diary diary) {
         Long currentUserId = UserContext.getUserId();
@@ -162,5 +192,12 @@ public class DiaryController {
 
         Page<Diary> resultPage = diaryService.page(page, wrapper);
         return Result.success(resultPage);
+    }
+
+    @GetMapping("/statistics/mood")
+    public Result<List<Map<String, Object>>> getMoodStatistics() {
+        Long currentUserId = UserContext.getUserId();
+        if (currentUserId == null) return Result.error("未登录");
+        return Result.success(diaryService.getMoodStatistics(currentUserId));
     }
 }
