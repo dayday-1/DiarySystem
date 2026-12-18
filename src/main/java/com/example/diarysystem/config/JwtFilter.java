@@ -8,6 +8,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 
+/**
+ * JWT 拦截器：解析 Authorization 请求头中的 Bearer Token，
+ * 将 userId 存入 ThreadLocal，供后续 Controller 获取当前登录用户。
+ */
+
 @Component // 必须加这个，让 Spring 管理它
 public class JwtFilter implements Filter { //认证过滤器。Filter接口，拦截 HTTP 请求
 

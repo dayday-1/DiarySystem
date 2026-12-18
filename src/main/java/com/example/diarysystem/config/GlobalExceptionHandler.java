@@ -6,6 +6,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+/**
+* 全局异常处理器。捕获未处理的系统异常，统一返回友好提示，避免前端看到堆栈。
+* 单独捕获参数校验异常，返回具体校验信息。
+* */
+
 @RestControllerAdvice //全局拦截器。返回的数据会自动序列化成JSON格式
 public class  GlobalExceptionHandler { // 全局异常处理类，
 

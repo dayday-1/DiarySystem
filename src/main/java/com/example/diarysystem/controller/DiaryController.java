@@ -15,6 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * 日记控制器。日记增删改查、分页搜索与心情筛选
+ * 通过 ThreadLocal 获取当前登录用户并做越权校验
+ * Redis 做单篇日记缓存和新增接口限流
+ */
+
 @RestController //控制器
 @RequestMapping("/diary") //定义基础路径
 public class DiaryController {
@@ -29,9 +35,8 @@ public class DiaryController {
     private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     // 1. 增：新增日记
-    @Valid
     @PostMapping("/add") //POST请求
-    public Result<?> addDiary(@RequestBody Diary diary) { //解析前端JSON到实体类对象
+    public Result<?> addDiary(@Valid @RequestBody Diary diary) { //解析前端JSON到实体类对象
         Long currentUserId = UserContext.getUserId(); //获取用户ID
         if (currentUserId == null) {
             return Result.error("未登录，请先登录");
@@ -85,9 +90,8 @@ public class DiaryController {
     }
 
     // 3. 改：修改日记
-    @Valid
     @PutMapping("/update")
-    public Result<?> updateDiary(@RequestBody Diary diary) {
+    public Result<?> updateDiary(@Valid @RequestBody Diary diary) {
         Long currentUserId = UserContext.getUserId();
 
         // 越权校验

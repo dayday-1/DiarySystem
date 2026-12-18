@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>日记系统</title>
+    <link rel="stylesheet" href="/api/css/style.css">
     <style>
         body { font-family: Arial, sans-serif; background: #f4f4f4; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
         .box { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: 300px; }
@@ -46,9 +47,9 @@
     </div>
     <button class="btn" onclick="register()">注 册</button>
     <div class="link" onclick="toggleBox()">已有账号？去登录</div>
-
-    <div id="toast" class="toast">提示信息</div>
 </div>
+
+<div id="toast" class="toast">提示信息</div>
 
 <script>
     // 切换登录/注册表单

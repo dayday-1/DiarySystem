@@ -5,6 +5,10 @@ import org.apache.ibatis.reflection.MetaObject;
 import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 
+/**
+ * 自动填充处理器。插入、更新时自动填充时间
+ * */
+
 @Component
 public class MyMetaObjectHandler implements MetaObjectHandler { //自动填充处理器
 
