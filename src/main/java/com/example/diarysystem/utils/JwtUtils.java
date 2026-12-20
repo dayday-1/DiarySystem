@@ -6,6 +6,10 @@ import io.jsonwebtoken.security.Keys;
 import java.security.Key;
 import java.util.Date;
 
+/**
+ * JWT工具类：生成Token、解析Token
+ */
+
 public class JwtUtils { //JWT 工具类
     // 使用 HMAC 算法生成签名密钥
     private static final Key SECRET_KEY = Keys.hmacShaKeyFor("MyDiarySystemSecretKey2026!@#ABCDEFGH".getBytes());

@@ -10,6 +10,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * 单元测试：
+ * 1. 获取日记信息
+ * 2. BCrypt 密码加密与校验
+ * 3. JWT Token 生成与解析
+ */
+
 @SpringBootTest
 class DiaryApplicationTests {
 
@@ -20,6 +27,7 @@ class DiaryApplicationTests {
     void testGetById() {
         Diary diary = diaryService.getById(1L);
         System.out.println(diary);
+        assertNotNull(diary);
     }
 
     @Test

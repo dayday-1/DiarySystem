@@ -9,6 +9,11 @@ import com.example.diarysystem.utils.SecurityUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 用户控制器。用户注册：校验用户名是否重复，BCrypt 加密密码后入库
+ * 用户登录：校验用户名和密码，生成 JWT Token 返回前端
+ */
+
 @RestController //使类中所有方法的返回值都能自动序列化为 JSON 或 XML 等格式，并直接写入 HTTP 响应体
 @RequestMapping("/user") // 映射路径为 /user
 public class UserController {
